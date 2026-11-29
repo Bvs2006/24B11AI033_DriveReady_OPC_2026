@@ -1,111 +1,45 @@
-# Day 3 – Conversation Chains, Chat History, Testing, and Agent Introduction
+# 🌾 Day 3: LangChain Chains, Per-Farmer Memory & Automatic Tests
 
-## Objective
-Rebuild the Sweet Crumbs bakery assistant using LangChain prompt templates and an output parser. Add conversation memory, run simple CSV-based response checks, and explore LangChain's agent-creation interface.
+**Project:** Multi-Farmer AI Assistant (*Kisan Sahayak*)
 
-## Tasks
-- Install LangChain and the Groq integration.
-- Configure a Groq chat model.
-- Create a structured prompt with a history placeholder.
-- Build a LangChain chain using prompt, model, and output parser components.
-- Preserve conversation history between questions.
-- Create a CSV-driven test function.
-- Experiment with creating an agent without tools.
+## 🎯 Learning goals
+1. Build a prompt with `ChatPromptTemplate` and `MessagesPlaceholder`
+2. Create a chain: `prompt | llm | StrOutputParser()`
+3. Keep a **separate history for each farmer**
+4. Test the bot automatically from a **CSV** of questions
 
-## Implementation
+## 📁 Files
+| File | Description |
+|---|---|
+| `Day3_Kisan_Sahayak_Chains_and_Memory.ipynb` | Day 3 notebook (Google Colab) |
+| `test.csv` | Sample test cases (`question`, `must_include`); the notebook also creates it |
+| `README.md` | This guide |
 
-### 1. Install packages and initialize the model
-```python
-!pip install -q langchain langchain-groq
+## ⚙️ Setup
+Add `GROQ_API_KEY` to Colab Secrets and run top to bottom. Locally: `pip install langchain langchain-groq`.
 
-import os
-from google.colab import userdata
+## 🧩 Steps
+| Step | Concept | Key idea |
+|---|---|---|
+| 1 | Prompt template and chain | System rules, a history slot and the question, piped into the model and parser |
+| 2 | Per-farmer memory | `histories[farmer_id]` keeps Ramaiah's and Lakshmi's chats apart |
+| 3 | Test runner | Each row passes if the `must_include` text appears in the answer |
 
-os.environ["GROQ_API_KEY"] = userdata.get("GROQ_API_KEY")
+## 🧪 What to observe
+- Ramaiah is asked his name and answers correctly; Lakshmi's chat knows nothing about Ramaiah
+- Tests such as "10 kg paddy seed" (expects `600`) and "Is the office open on Sunday?" (expects `closed`) should mostly pass
+- Mandi-price questions should answer with "check with the cooperative officer"
 
-from langchain_groq import ChatGroq
-llm = ChatGroq(
-    model="openai/gpt-oss-120b",
-    temperature=0.3
-)
-```
-The API key is loaded from Colab Secrets and made available to LangChain through the environment variable.
+A failed test can mean a wording mismatch rather than a wrong answer, so read the printed reply before changing the prompt.
 
-### 2. Create the prompt template
-The notebook imports:
-```python
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.output_parsers import StrOutputParser
-```
-The system prompt defines the bakery assistant's role, menu prices, 24-hour order notice, eggless options, delivery-time restrictions, fallback response, and short friendly response format.
+## ✍️ Practice
+Add more tests (including Telugu) · remove a rule and write a test that catches it · keep only `history[-6:]` per farmer.
 
-The prompt template contains three parts:
-1. The system instructions.
-2. `MessagesPlaceholder("history")`, which inserts earlier conversation messages.
-3. The current customer question, supplied through `{question}`.
+## 🛠️ Troubleshooting
+| Problem | Fix |
+|---|---|
+| `FileNotFoundError: test.csv` | Run the cell that writes `test.csv` first, or upload the file to Colab |
+| All tests fail | Check the key and model name; print one `chain.invoke(...)` result |
 
-### 3. Build the LangChain chain
-```python
-prompt = ChatPromptTemplate.from_messages([
-    ("system", SYSTEM),
-    MessagesPlaceholder("history"),
-    ("human", "{question}"),
-])
-
-chain = prompt | llm | StrOutputParser()
-```
-The pipe operator connects the prompt template, language model, and string output parser. The result is a reusable chain that accepts input variables and returns a plain-text answer.
-
-### 4. Maintain conversation history
-```python
-history = []
-
-def ask(question: str) -> str:
-    answer = chain.invoke({
-        "history": history,
-        "question": question
-    })
-    history.extend([
-        ("human", question),
-        ("ai", answer)
-    ])
-    return answer
-```
-The `ask()` function passes the existing history and the new question into the chain. After receiving the answer, it adds both the user question and assistant answer to the history list.
-
-The notebook tests this by introducing the customer as Ravi, asking whether eggless cakes are available, and then asking the assistant for the customer's name. The second question checks whether the conversation context is retained.
-
-### 5. Run CSV-based response tests
-The notebook defines:
-```python
-def run_tests(path: str = "/content/test.csv") -> None:
-    rows = list(csv.DictReader(open(path)))
-    passed = 0
-    for row in rows:
-        answer = chain.invoke({
-            "history": [],
-            "question": row["question"]
-        })
-        ok = row["must_include"].lower() in answer.lower()
-        passed += ok
-        print("PASS" if ok else "FAIL", "|", row["question"], "→", answer[:70])
-    print(f"\n{passed}/{len(rows)} passed ({passed / len(rows):.0%})")
-```
-Each CSV row is expected to contain `question` and `must_include` columns. The function sends each question to the chain with an empty history and checks whether the expected text appears in the answer, without considering letter case. It prints each test result and a final pass count.
-
-The notebook calls `run_tests()` using its default path, `/content/test.csv`; that CSV file must be present in the Colab environment for the test to run.
-
-### 6. Explore agent creation
-The final cell imports `create_agent` and attempts to create an agent with the bakery model and system prompt, passing an empty tools list. The comment indicates that tools will be added later.
-
-This is an introductory experiment only. The cell currently has inconsistent variable names: it assigns the agent to `agent_order` but invokes `agent`, and assigns the result to `result_order` but prints `result`. Those names need to be made consistent before the cell will run successfully.
-
-## Result
-The main Day 3 implementation creates a reusable LangChain conversation chain with chat history and a simple CSV-based response evaluation function. The final cell introduces the next step: an agent that can later be extended with tools.
-
-## Notes
-- Add `GROQ_API_KEY` to Colab Secrets.
-- Provide `/content/test.csv` with `question` and `must_include` columns before calling `run_tests()`.
-- The CSV test checks for a required substring; it is a simple smoke test, not a full evaluation of factual accuracy or response quality.
-- Conversation history is held in a Python list and is not persisted after the runtime ends.
-- Fix the variable-name mismatch in the final agent cell before running it.
+## ➡️ Next: Day 4
+Tools, structured output and saving supply requests.
