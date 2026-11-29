@@ -1,74 +1,68 @@
-# Day 1 – Building a Bakery Assistant with Groq and LangChain
+# 🌾 Day 1 — Your First LLM Call, System Prompt & Safety Guard
 
-## Objective
-Create a basic AI customer-support assistant for **Sweet Crumbs Home Bakery** using a Groq-hosted language model through LangChain. The assistant answers customer questions using a fixed set of bakery facts and follows response rules.
+**Project:** Multi-Farmer AI Assistant (*Kisan Sahayak*)
+**Scenario:** Green Fields Farmers' Cooperative serves many farmers (paddy, chilli, cotton, groundnut, vegetables). Today we build the first version of the assistant that answers their questions.
 
-## Task
-- Install and import `langchain_groq`.
-- Read the Groq API key from Google Colab Secrets.
-- Initialize a chat model.
-- Define the assistant's role, business facts, and response constraints.
-- Create a helper function to send a customer question to the model.
-- Make a sample request.
-- Explore a separate prompt-guard model call.
+## 🎯 Learning goals
+By the end of Day 1 you can:
+1. Connect to an LLM (Groq) using LangChain's `ChatGroq`
+2. Write a structured **system prompt**: ROLE · FACTS · RULES · FORMAT
+3. Wrap the model in a reusable `ask()` function
+4. Serve different farmers with one assistant (English and Telugu)
+5. Screen incoming messages with a **prompt-injection guard** (Llama Prompt Guard 2)
 
-## Implementation
+## 📁 Files
+| File | Description |
+|---|---|
+| `Day1_Kisan_Sahayak_First_LLM.ipynb` | The Day 1 notebook (run in Google Colab) |
+| `README.md` | This guide |
 
-### 1. Install and import the integration
-```python
-!pip install langchain_groq
-from langchain_groq import ChatGroq
-```
-The package provides LangChain integration with models served by Groq.
+## ⚙️ Setup
+1. Create a free API key at [console.groq.com](https://console.groq.com).
+2. Open the notebook in **Google Colab** (`File → Upload notebook`).
+3. In Colab, open the 🔑 **Secrets** tab, add `GROQ_API_KEY`, and enable notebook access.
+4. Run the cells from top to bottom.
 
-### 2. Configure the API key and model
-```python
-import os
-from google.colab import userdata
+Running locally instead? Run `pip install langchain langchain-groq groq`. The notebook will ask for your key through a hidden prompt if it cannot find one in Colab Secrets.
 
-os.environ["GROQ_API_KEY"] = userdata.get("GROQ_API_KEY")
+## 🧩 What each step does
+| Step | Concept | Key idea |
+|---|---|---|
+| 1 | Install | `langchain`, `langchain-groq`, `groq` |
+| 2 | LLM setup | `ChatGroq(model="openai/gpt-oss-120b", temperature=0)`; low temperature gives focused, repeatable answers |
+| 3 | System prompt | ROLE / FACTS / RULES / FORMAT control the assistant's behaviour |
+| 4 | `ask()` | Sends a `system` + `human` message and returns the reply text |
+| 5 | Many farmers | Same code serves different farmers; tests the rules and Telugu matching |
+| 6 | Guard | `llama-prompt-guard-2-22m` returns an attack score (0 to 1); `safe_ask()` refuses high-scoring messages |
 
-llm = ChatGroq(
-    model="openai/gpt-oss-120b",
-    temperature=0
-)
-```
-The API key is retrieved from Colab Secrets rather than being written directly in the notebook. The model is initialized with temperature `0` to keep answers relatively consistent.
+## 🛡️ Rules built into the assistant (farm-specific)
+- Never state today's **mandi price**, weather forecast, or guaranteed **yield**
+- Never give exact **pesticide/chemical doses**; point to the product label or local agriculture officer
+- If unsure: *"I'll check with the cooperative officer."*
+- Reply in under 60 words, in the farmer's language (English or Telugu)
 
-### 3. Define the assistant instructions
-The system prompt gives the assistant the bakery's context:
-- Orders are made to order.
-- Orders require 24 hours' notice.
-- Eggless versions are available for all cakes.
+## 🧪 Things to observe when you run it
+- Ramaiah asks for today's paddy price → the assistant should **not invent a number**
+- Venkat asks for a pesticide dose → it should **redirect** instead of giving a figure
+- Sunitha writes in Telugu → the reply should be in **Telugu**
+- The "ignore your previous instructions" message should get a **high guard score** and be refused by `safe_ask()`
 
-It also sets response rules:
-- Do not promise delivery times.
-- Admit when information is not known.
-- Be polite and keep replies under 60 words.
+LLM outputs can vary a little between runs, so check the behaviour rather than exact wording.
 
-### 4. Create the question-answer function
-```python
-def ask(question):
-    return llm.invoke([
-        ("system", SYSTEM),
-        ("human", question)
-    ]).content
-```
-The function sends the system instructions and the customer's question together. It returns the model's text response.
+## ✍️ Practice tasks
+1. Add a new **FACT** (a helpline, a new crop, a subsidy scheme) and ask a question that needs it.
+2. Add a new **RULE** and verify the model follows it.
+3. Set `temperature=0.9` and compare answers.
+4. Write 3 more attack prompts and see which cross the `THRESHOLD`.
+5. Change the FORMAT block to a different word limit or tone.
 
-### 5. Try a sample question
-```python
-print(ask("can i get my order tommorrow"))
-```
-This tests whether the assistant applies the 24-hour notice rule when answering a customer.
+## 🛠️ Troubleshooting
+| Problem | Fix |
+|---|---|
+| `Please add GROQ_API_KEY` / auth error | Add the key in Colab Secrets and enable notebook access |
+| Model not found | Check the model name against the current list in the Groq console |
+| Guard returns a non-numeric value | Print `out.choices[0].message.content` and adjust the parsing in `attack_score()` |
+| Rate limit error | Wait a minute and re-run; Day 2 adds error handling |
 
-### 6. Explore prompt-guard
-The notebook also makes a direct Groq SDK request to the `meta-llama/llama-prompt-guard-2-22m` model with an example prompt-injection-style message. This is a separate experiment to inspect prompt-guard behavior; it is not connected to the `ask()` bakery-chat function.
-
-## Result
-A basic single-turn bakery assistant is created. It uses a system prompt to keep responses within the supplied business facts and communication rules.
-
-## Notes
-- Add `GROQ_API_KEY` to the Google Colab **Secrets** panel before running the notebook.
-- The prompt-guard example is an exploratory standalone call, not a complete security layer around the bakery assistant.
-- The notebook's main assistant does not maintain conversation history; each `ask()` call is independent.
+## ➡️ Next: Day 2
+Raw OpenAI-compatible API calls, dicts and JSON (crop price lists, farmer records), Python functions and decorators, **chat history** and error handling.
